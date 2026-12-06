@@ -1,0 +1,17 @@
+{
+  "name": "hexviewer",
+  "version": "1.0.0",
+  "description": "A fast, Hex Fiend-inspired browser binary viewer built with Bun.js",
+  "type": "module",
+  "scripts": {
+    "dev": "bun run scripts/dev.ts",
+    "build": "bun run scripts/build.ts",
+    "preview": "bun run scripts/preview.ts",
+    "test": "bun test",
+    "typecheck": "bun x tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.8.0"
+  }
+}

@@ -1,0 +1,58 @@
+# HexViewer
+
+Mac の **Hex Fiend** にインスパイアされた、ブラウザで動作する高速バイナリビューアです。  
+**Bun.js**（TypeScript + Bun ネイティブバンドラ）で構築しており、静的サイトとして **GitHub Pages** でそのまま公開・利用できます。
+
+## 主な機能
+
+- **大容量ファイル対応（仮想スクロール + オンデマンド読み込み）**: `File.slice()` と 64KB ページ単位の LRU キャッシュにより、数 GB のファイルでもメモリを消費しすぎず即座に開いて軽快にスクロールできます。
+- **Hex Fiend スタイルの 3 カラム表示**: オフセット（16進/10進切替可）・16進バイト列・テキスト（ASCII / UTF-8 / Latin-1）を同期表示。ホバーや範囲選択も左右連動します。
+- **Data Inspector（サイドバー）**: 選択中のオフセットから、Little Endian / Big Endian を切り替えて `Binary`, `Octal`, `Int8/16/32/64`, `UInt8/16/32/64`, `Float32/64`, `UTF-8`, `Shift_JIS`, `RGB Color`, `Unix Timestamp` をリアルタイム解析します。ファイル先頭のマジックバイトからファイル形式（PNG, ELF, Mach-O, WASM, ZIP, PDF 等）も自動判定します。
+- **検索・オフセット移動**:
+  - Hex / Text 検索（大文字小文字区別なし対応、チャンク分割によるストリーミング検索・中断対応）
+  - オフセット移動（`0x100`, `256`, `+0x20`, `-16`, `50%` などに対応）
+- **コピー機能**: 選択範囲を Hex / ASCII テキスト / C 配列形式でコピー可能。
+- **ライト / ダークテーマ**: OS 設定に追従し、ツールバーから手動切替も可能です。
+- **完全クライアントサイド**: 選択したファイルは外部に一切送信されません。
+
+## ショートカット
+
+| キー | 操作 |
+| --- | --- |
+| `Cmd / Ctrl + O` | ファイルを開く |
+| `Cmd / Ctrl + F` | 検索バーを開く |
+| `Cmd / Ctrl + G` | オフセットへ移動 |
+| `Cmd / Ctrl + I` | Data Inspector の表示切替 |
+| `Cmd / Ctrl + C` | 選択範囲をコピー |
+| `矢印 / PageUp / PageDown / Home / End` | カーソル移動（`Shift` 併用で範囲選択） |
+| `Tab` | Hex ペイン / Text ペインのフォーカス切替 |
+
+## 開発・ビルド方法（Bun.js）
+
+```bash
+# 依存パッケージのインストール
+bun install
+
+# 開発サーバー起動 (HMR対応: http://localhost:3000)
+bun run dev
+
+# テスト実行
+bun test
+
+# 型チェック
+bun run typecheck
+
+# GitHub Pages 向け静的ビルド (dist/ に出力)
+bun run build
+
+# ビルド結果のローカルプレビュー (http://localhost:4173)
+bun run preview
+```
+
+## GitHub Pages での公開方法
+
+本リポジトリには GitHub Actions ワークフロー（`.github/workflows/deploy.yml`）が含まれています。
+
+1. このリポジトリを GitHub にプッシュします（デフォルトブランチ `main`）。
+2. GitHub リポジトリの **Settings → Pages → Build and deployment** で、**Source** に **GitHub Actions** を選択します。
+3. `main` ブランチへプッシュすると自動でテスト・ビルド・デプロイが実行され、`https://<username>.github.io/<repo>/` で公開されます。
