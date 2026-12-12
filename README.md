@@ -101,7 +101,10 @@ tar -xzf hexviewer-v1.0.0-darwin-arm64.tar.gz
 
 ### 新しいリリースを作成する
 
-`.github/workflows/release.yml` により、`v*` 形式のタグをプッシュすると GitHub Actions で全プラットフォーム向けシングルバイナリと `SHA256SUMS.txt` が自動ビルドされ、GitHub Releases に公開されます。
+`v*` 形式のタグをプッシュすると、以下が同時に自動実行されます：
+
+- `.github/workflows/release.yml`: 全プラットフォーム向けシングルバイナリと `SHA256SUMS.txt` をビルドして GitHub Releases に公開
+- `.github/workflows/deploy.yml`: 静的サイトをビルドして GitHub Pages を更新
 
 ```bash
 git tag v1.0.0
@@ -112,6 +115,7 @@ git push origin v1.0.0
 
 本リポジトリには GitHub Actions ワークフロー（`.github/workflows/deploy.yml`）が含まれています。
 
-1. このリポジトリを GitHub にプッシュします（デフォルトブランチ `main`）。
+1. このリポジトリを GitHub にプッシュします。
 2. GitHub リポジトリの **Settings → Pages → Build and deployment** で、**Source** に **GitHub Actions** を選択します。
-3. `main` ブランチへプッシュすると自動でテスト・ビルド・デプロイが実行され、`https://<username>.github.io/<repo>/` で公開されます。
+3. **Settings → Environments → `github-pages` → Deployment branches and tags** で、タグ `v*` を許可するルールを追加します（初期設定では `main` ブランチのみ許可されているため）。
+4. `v*` タグをプッシュすると（または Actions タブから手動実行すると）、テスト・ビルド・デプロイが実行され `https://<username>.github.io/<repo>/` で公開されます。
