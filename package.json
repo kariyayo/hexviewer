@@ -10,6 +10,7 @@
     "start": "bun run src/cli.ts",
     "dev": "bun run scripts/dev.ts",
     "build": "bun run scripts/build.ts",
+    "build:bin": "bun run scripts/build-bin.ts",
     "preview": "bun run scripts/preview.ts",
     "test": "bun test",
     "typecheck": "bun x tsc --noEmit"

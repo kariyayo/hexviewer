@@ -4,6 +4,12 @@ import { formatHelpText, parseCliArgs } from './cli/args';
 import { openInBrowser, startCliServer } from './cli/server';
 import { formatByteSize } from './core/format';
 
+declare const __APP_VERSION__: string | undefined;
+const appVersion =
+  typeof __APP_VERSION__ === 'string' && __APP_VERSION__.length > 0
+    ? __APP_VERSION__
+    : pkg.version;
+
 const parsed = parseCliArgs(Bun.argv.slice(2), process.env);
 
 if (!parsed.ok) {
@@ -20,7 +26,7 @@ if (command.kind === 'help') {
 }
 
 if (command.kind === 'version') {
-  console.log(`hexviewer v${pkg.version}`);
+  console.log(`hexviewer v${appVersion}`);
   process.exit(0);
 }
 

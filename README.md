@@ -80,8 +80,32 @@ bun run typecheck
 # GitHub Pages 向け静的ビルド (dist/ に出力)
 bun run build
 
+# シングルバイナリのローカルビルド (dist-bin/ に出力)
+bun run build:bin
+
 # ビルド結果のローカルプレビュー (http://localhost:4173)
 bun run preview
+```
+
+## リリースページからのダウンロード / リリース方法
+
+GitHub Releases ページから、Bun ランタイム不要で動くシングルバイナリをダウンロードできます（macOS Apple Silicon / Intel、Linux x64 / ARM64、Windows x64 対応）。
+
+```bash
+# 例: macOS (Apple Silicon) での展開・実行
+tar -xzf hexviewer-v1.0.0-darwin-arm64.tar.gz
+./hexviewer ./path/to/file.bin
+```
+
+> macOS でブラウザからダウンロードした際に Gatekeeper の警告が出る場合は、`xattr -d com.apple.quarantine ./hexviewer` を実行してください。
+
+### 新しいリリースを作成する
+
+`.github/workflows/release.yml` により、`v*` 形式のタグをプッシュすると GitHub Actions で全プラットフォーム向けシングルバイナリと `SHA256SUMS.txt` が自動ビルドされ、GitHub Releases に公開されます。
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
 ## GitHub Pages での公開方法
