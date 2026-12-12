@@ -2,6 +2,7 @@
   "name": "hexviewer",
   "version": "1.0.0",
   "description": "A fast, Hex Fiend-inspired browser binary viewer built with Bun.js",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "hexviewer": "./src/cli.ts"
