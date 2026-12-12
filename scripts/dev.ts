@@ -6,6 +6,11 @@ const server = Bun.serve({
   port,
   routes: {
     '/': homepage,
+    '/api/file/meta': {
+      GET() {
+        return Response.json({ mode: 'dev', hasFile: false });
+      },
+    },
   },
   development: {
     hmr: true,

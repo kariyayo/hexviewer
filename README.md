@@ -27,6 +27,41 @@ Mac の **Hex Fiend** にインスパイアされた、ブラウザで動作す�
 | `矢印 / PageUp / PageDown / Home / End` | カーソル移動（`Shift` 併用で範囲選択） |
 | `Tab` | Hex ペイン / Text ペインのフォーカス切替 |
 
+## CLI での起動方法
+
+ローカルのバイナリファイルを引数で指定して、ブラウザで直接開けます（デフォルトポート: `22222`）。CLI モードでは指定したファイルのみが表示され、ブラウザ側からのファイル選び直し UI（「開く…」・ドラッグ＆ドロップ）は非表示になります。大容量ファイルもチャンク単位でオンデマンド配信されるため、メモリを圧迫せず高速に閲覧できます。
+
+```bash
+# ファイルを指定して起動 (デフォルトポート 22222、自動でブラウザを起動)
+bun run start -- ./path/to/file.bin
+# または
+bun run src/cli.ts ./path/to/file.bin
+
+# ポート番号を指定して起動
+bun run src/cli.ts -p 30000 ./path/to/file.bin
+
+# ブラウザを自動で開かずにサーバーのみ起動
+bun run src/cli.ts --no-open ./path/to/file.bin
+```
+
+グローバルコマンド `hexviewer` として使いたい場合は `bun link` を実行します：
+
+```bash
+bun link
+hexviewer ./path/to/file.bin
+hexviewer -p 30000 ./path/to/file.bin
+```
+
+### CLI オプション
+
+| オプション | 説明 |
+| --- | --- |
+| `-p, --port <number>` | 待ち受けポート番号（デフォルト: `22222`、`PORT` 環境変数でも指定可） |
+| `-H, --host <host>` | バインドアドレス（デフォルト: `127.0.0.1`） |
+| `--no-open` | 起動時にブラウザを自動で開かない |
+| `-h, --help` | ヘルプを表示 |
+| `-v, --version` | バージョンを表示 |
+
 ## 開発・ビルド方法（Bun.js）
 
 ```bash

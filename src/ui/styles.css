@@ -192,6 +192,10 @@ body {
   cursor: default;
 }
 
+.btn[hidden] {
+  display: none;
+}
+
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);

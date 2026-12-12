@@ -2,6 +2,7 @@ export interface BinaryDataSource {
   readonly name: string;
   readonly size: number;
   readonly lastModified: number;
+  readonly path?: string;
   /** Read a range of bytes asynchronously. Clamps cleanly to [0, size]. */
   readRange(offset: number, length: number): Promise<Uint8Array>;
   /**
@@ -50,38 +51,39 @@ export class MemoryDataSource implements BinaryDataSource {
   }
 }
 
+interface PagedDataSourceOptions {
+  name: string;
+  size: number;
+  lastModified: number;
+  path?: string;
+  pageSize?: number;
+  maxPages?: number;
+}
+
 /**
- * Streaming, on-demand data source backed by a browser File or Blob.
- * Uses an LRU page cache over Blob.slice().arrayBuffer() so multi-GB files
- * can be browsed instantaneously with constant memory usage.
+ * Abstract base class providing an LRU page cache + in-flight request deduplication
+ * over any backing byte store (browser Blob/File or CLI HTTP range endpoint).
  */
-export class BlobDataSource implements BinaryDataSource {
+abstract class PagedDataSource implements BinaryDataSource {
   readonly name: string;
   readonly size: number;
   readonly lastModified: number;
-  private readonly blob: Blob;
-  private readonly pageSize: number;
+  readonly path?: string;
+  protected readonly pageSize: number;
   private readonly maxPages: number;
   private readonly cache = new Map<number, Uint8Array>();
   private readonly inFlight = new Map<number, Promise<Uint8Array>>();
 
-  constructor(
-    file: File | Blob,
-    options?: {
-      name?: string;
-      lastModified?: number;
-      pageSize?: number;
-      maxPages?: number;
-    },
-  ) {
-    this.blob = file;
-    this.size = file.size;
-    this.name = options?.name ?? (file instanceof File ? file.name : 'blob.bin');
-    this.lastModified =
-      options?.lastModified ?? (file instanceof File ? file.lastModified : Date.now());
-    this.pageSize = options?.pageSize ?? DEFAULT_PAGE_SIZE;
-    this.maxPages = options?.maxPages ?? DEFAULT_MAX_PAGES;
+  constructor(options: PagedDataSourceOptions) {
+    this.name = options.name;
+    this.size = options.size;
+    this.lastModified = options.lastModified;
+    this.path = options.path;
+    this.pageSize = options.pageSize ?? DEFAULT_PAGE_SIZE;
+    this.maxPages = options.maxPages ?? DEFAULT_MAX_PAGES;
   }
+
+  protected abstract fetchRawSlice(offset: number, length: number): Promise<Uint8Array>;
 
   readRangeSync(offset: number, length: number): Uint8Array | null {
     if (length <= 0 || offset >= this.size || offset < 0) {
@@ -134,8 +136,7 @@ export class BlobDataSource implements BinaryDataSource {
 
     // For very large reads (e.g., streaming search chunks), bypass page cache
     if (actualLength > this.pageSize * 4) {
-      const buffer = await this.blob.slice(offset, end).arrayBuffer();
-      return new Uint8Array(buffer);
+      return this.fetchRawSlice(offset, actualLength);
     }
 
     const firstPage = Math.floor(offset / this.pageSize);
@@ -193,12 +194,9 @@ export class BlobDataSource implements BinaryDataSource {
     }
 
     const start = pageIndex * this.pageSize;
-    const end = Math.min(this.size, start + this.pageSize);
-    const promise = this.blob
-      .slice(start, end)
-      .arrayBuffer()
-      .then((buf) => {
-        const bytes = new Uint8Array(buf);
+    const len = Math.min(this.size - start, this.pageSize);
+    const promise = this.fetchRawSlice(start, len)
+      .then((bytes) => {
         this.inFlight.delete(pageIndex);
         this.putCachedPage(pageIndex, bytes);
         return bytes;
@@ -222,5 +220,79 @@ export class BlobDataSource implements BinaryDataSource {
       }
     }
     this.cache.set(pageIndex, bytes);
+  }
+}
+
+/**
+ * Streaming, on-demand data source backed by a browser File or Blob.
+ */
+export class BlobDataSource extends PagedDataSource {
+  private readonly blob: Blob;
+
+  constructor(
+    file: File | Blob,
+    options?: {
+      name?: string;
+      lastModified?: number;
+      pageSize?: number;
+      maxPages?: number;
+    },
+  ) {
+    super({
+      name: options?.name ?? (file instanceof File ? file.name : 'blob.bin'),
+      size: file.size,
+      lastModified:
+        options?.lastModified ?? (file instanceof File ? file.lastModified : Date.now()),
+      pageSize: options?.pageSize,
+      maxPages: options?.maxPages,
+    });
+    this.blob = file;
+  }
+
+  protected async fetchRawSlice(offset: number, length: number): Promise<Uint8Array> {
+    const buffer = await this.blob.slice(offset, offset + length).arrayBuffer();
+    return new Uint8Array(buffer);
+  }
+}
+
+export interface RemoteDataSourceOptions {
+  endpoint: string;
+  name: string;
+  size: number;
+  lastModified: number;
+  path?: string;
+  pageSize?: number;
+  maxPages?: number;
+  fetchImpl?: (input: string, init?: RequestInit) => Promise<Response>;
+}
+
+/**
+ * Streaming, on-demand data source backed by the local CLI HTTP chunk API.
+ */
+export class RemoteDataSource extends PagedDataSource {
+  private readonly endpoint: string;
+  private readonly fetchImpl: (input: string, init?: RequestInit) => Promise<Response>;
+
+  constructor(options: RemoteDataSourceOptions) {
+    super({
+      name: options.name,
+      size: options.size,
+      lastModified: options.lastModified,
+      path: options.path,
+      pageSize: options.pageSize,
+      maxPages: options.maxPages,
+    });
+    this.endpoint = options.endpoint;
+    this.fetchImpl = options.fetchImpl ?? ((input, init) => fetch(input, init));
+  }
+
+  protected async fetchRawSlice(offset: number, length: number): Promise<Uint8Array> {
+    const sep = this.endpoint.includes('?') ? '&' : '?';
+    const url = `${this.endpoint}${sep}offset=${offset}&length=${length}`;
+    const response = await this.fetchImpl(url, { cache: 'no-store' });
+    if (!response.ok) {
+      throw new Error(`Failed to fetch chunk (${response.status}): ${url}`);
+    }
+    return new Uint8Array(await response.arrayBuffer());
   }
 }

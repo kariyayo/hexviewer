@@ -1,4 +1,4 @@
-import { type BinaryDataSource, BlobDataSource } from './core/dataSource';
+import { type BinaryDataSource, BlobDataSource, RemoteDataSource } from './core/dataSource';
 import {
   type AddressBase,
   type TextEncoding,
@@ -19,6 +19,8 @@ import {
 } from './core/search';
 import { type ActivePane, HexView, type NormalizedSelection } from './ui/hexView';
 import { InspectorPanel } from './ui/inspectorPanel';
+
+declare const __STATIC_PAGES__: boolean | undefined;
 
 const MAX_COPY_BYTES = 1024 * 1024; // 1 MiB safeguard for clipboard copy
 
@@ -76,6 +78,7 @@ const toastEl = document.getElementById('toast') as HTMLElement;
 
 // App state
 let currentSource: BinaryDataSource | null = null;
+let isCliMode = false;
 let searchMode: SearchMode = 'hex';
 let searchAbortController: AbortController | null = null;
 let lastMatchOffset: number | null = null;
@@ -208,7 +211,7 @@ async function openDataSource(source: BinaryDataSource): Promise<void> {
   welcomeView.hidden = true;
   filePill.hidden = false;
   filePillName.textContent = source.name;
-  filePillName.title = source.name;
+  filePillName.title = source.path ?? source.name;
   filePillSize.textContent = formatByteSize(source.size);
 
   btnFind.disabled = source.size === 0;
@@ -507,19 +510,20 @@ btnCopyC.addEventListener('click', () => void copySelected('c'));
 let dragDepth = 0;
 
 window.addEventListener('dragenter', (e) => {
-  if (!e.dataTransfer?.types.includes('Files')) return;
+  if (isCliMode || !e.dataTransfer?.types.includes('Files')) return;
   e.preventDefault();
   dragDepth++;
   dropOverlay.hidden = false;
 });
 
 window.addEventListener('dragover', (e) => {
-  if (!e.dataTransfer?.types.includes('Files')) return;
+  if (isCliMode || !e.dataTransfer?.types.includes('Files')) return;
   e.preventDefault();
   e.dataTransfer.dropEffect = 'copy';
 });
 
 window.addEventListener('dragleave', () => {
+  if (isCliMode) return;
   dragDepth = Math.max(0, dragDepth - 1);
   if (dragDepth === 0) {
     dropOverlay.hidden = true;
@@ -527,6 +531,7 @@ window.addEventListener('dragleave', () => {
 });
 
 window.addEventListener('drop', (e) => {
+  if (isCliMode) return;
   e.preventDefault();
   dragDepth = 0;
   dropOverlay.hidden = true;
@@ -541,6 +546,7 @@ window.addEventListener('keydown', (e) => {
   const mod = e.metaKey || e.ctrlKey;
 
   if (mod && e.key.toLowerCase() === 'o') {
+    if (isCliMode) return;
     e.preventDefault();
     fileInput.click();
     return;
@@ -582,4 +588,47 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+async function tryLoadCliFile(): Promise<void> {
+  if (typeof __STATIC_PAGES__ !== 'undefined' && __STATIC_PAGES__) {
+    return;
+  }
+
+  try {
+    const res = await fetch('./api/file/meta', { cache: 'no-store' });
+    if (!res.ok) return;
+    const contentType = res.headers.get('content-type') ?? '';
+    if (!contentType.includes('application/json')) return;
+
+    const meta = (await res.json()) as {
+      mode?: string;
+      name?: string;
+      path?: string;
+      size?: number;
+      lastModified?: number;
+    };
+
+    if (
+      meta.mode === 'cli' &&
+      typeof meta.name === 'string' &&
+      typeof meta.size === 'number'
+    ) {
+      isCliMode = true;
+      btnOpen.hidden = true;
+      welcomeView.hidden = true;
+
+      const remote = new RemoteDataSource({
+        endpoint: './api/file/chunk',
+        name: meta.name,
+        path: meta.path,
+        size: meta.size,
+        lastModified: meta.lastModified ?? Date.now(),
+      });
+      await openDataSource(remote);
+    }
+  } catch {
+    // Ignore when running purely as a static site without CLI backend
+  }
+}
+
 initTheme();
+void tryLoadCliFile();

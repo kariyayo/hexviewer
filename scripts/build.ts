@@ -14,6 +14,9 @@ const result = await Bun.build({
   minify: true,
   sourcemap: 'linked',
   publicPath: './',
+  define: {
+    __STATIC_PAGES__: 'true',
+  },
 });
 
 if (!result.success) {
